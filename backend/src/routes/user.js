@@ -3,6 +3,7 @@ const express = require('express');
 const router = express.Router();
 const UserView = require('../views/user');
 const authMiddleware = require('../middlewares/auth');
+const rateLimiteLogin = require('../middlewares/rateLimiteLogin');
 const { requireRole } = require('../middlewares/authorize');
 
 /**
@@ -102,7 +103,7 @@ router.post("/users", UserView.create);
  *               UserFieldsObrigatorio:
  *                 $ref: '#/components/examples/UserFieldsObrigatorio'
  */
-router.post("/auth/login", UserView.login);
+router.post("/auth/login", rateLimiteLogin, UserView.login);
 
 /**
  * @swagger
