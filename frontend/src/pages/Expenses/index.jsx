@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faPenToSquare, faPlus, faTrash, faEye, faDownload, faFilePdf, faXmark } from "@fortawesome/free-solid-svg-icons";
+import { faPenToSquare, faPlus, faTrash, faDownload } from "@fortawesome/free-solid-svg-icons";
 import { expenseService } from "../../services/expenseService";
 import { categoriesService } from "../../services/categoriesService";
 import { AuthContext } from "../../contexts/AuthContext";
@@ -19,7 +19,6 @@ function Expenses() {
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
-  const [receiptPreviewUrl, setReceiptPreviewUrl] = useState("");
 
   const [formFilter, setFormFilter] = useState({
     dateInicial: "",
@@ -63,7 +62,6 @@ function Expenses() {
   });
 
   useRegisterModal("expenses-form-modal", isModalOpen);
-  useRegisterModal("expenses-receipt-preview", Boolean(receiptPreviewUrl));
 
   const loadItems = useCallback(async (params = {}) => {
     setLoading(true);
@@ -114,14 +112,6 @@ function Expenses() {
     };
   }, [loadItems]);
 
-  useEffect(() => {
-    return () => {
-      if (receiptPreviewUrl) {
-        URL.revokeObjectURL(receiptPreviewUrl);
-      }
-    };
-  }, [receiptPreviewUrl]);
-
   function openCreateModal() {
     setEditingItem(null);
     setIsModalOpen(true);
@@ -152,20 +142,6 @@ function Expenses() {
     setNotification({ message, type: "error" });
   }
 
-  async function handleViewReceipt(id) {
-    try {
-      const pdfBlob = await expenseService.getReceipt(id);
-      if (receiptPreviewUrl) URL.revokeObjectURL(receiptPreviewUrl);
-      const url = URL.createObjectURL(new Blob([pdfBlob], { type: "application/pdf" }));
-      setReceiptPreviewUrl(url);
-    } catch (error) {
-      setNotification({
-        message: error.response?.data?.message || "Não foi possível abrir o PDF.",
-        type: "error",
-      });
-    }
-  }
-
   async function handleDownloadReceipt(id) {
     try {
       const pdfBlob = await expenseService.getReceipt(id, true);
@@ -183,11 +159,6 @@ function Expenses() {
         type: "error",
       });
     }
-  }
-
-  function closeReceiptPreview() {
-    if (receiptPreviewUrl) URL.revokeObjectURL(receiptPreviewUrl);
-    setReceiptPreviewUrl("");
   }
 
   async function handleDelete(id) {
@@ -345,10 +316,6 @@ function Expenses() {
                   <td>
                     {item.receiptPath ? (
                       <div className="table-actions attachment-actions">
-                        <button type="button" className="icon-button edit" title="Visualizar PDF" onClick={() => handleViewReceipt(item.id)}>
-                          <FontAwesomeIcon icon={faEye} />
-                          <span>Visualizar</span>
-                        </button>
                         <button type="button" className="icon-button edit" title="Baixar PDF" onClick={() => handleDownloadReceipt(item.id)}>
                           <FontAwesomeIcon icon={faDownload} />
                           <span>Baixar</span>
@@ -389,20 +356,6 @@ function Expenses() {
         onSuccess={handleModalSuccess}
         onError={handleModalError}
       />
-
-      {receiptPreviewUrl && (
-        <div className="modal-overlay receipt-preview-overlay" onClick={closeReceiptPreview}>
-          <div className="receipt-preview-card" onClick={(event) => event.stopPropagation()}>
-            <div className="receipt-preview-header">
-              <h2><FontAwesomeIcon icon={faFilePdf} /> Visualizar anexo</h2>
-              <button type="button" className="icon-button" onClick={closeReceiptPreview} aria-label="Fechar visualização">
-                <FontAwesomeIcon icon={faXmark} />
-              </button>
-            </div>
-            <iframe title="Visualização do cupom fiscal" src={receiptPreviewUrl} className="receipt-preview-frame" />
-          </div>
-        </div>
-      )}
     </div>
   );
 }

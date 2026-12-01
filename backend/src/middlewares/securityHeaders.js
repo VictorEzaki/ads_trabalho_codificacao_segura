@@ -20,6 +20,9 @@ function buildHelmetOptions({ isProduction, allowSwaggerUi }) {
       }
     : {
         defaultSrc: ["'none'"],
+        scriptSrc: ["'none'"],
+        styleSrc: ["'none'"],
+        objectSrc: ["'none'"],
         baseUri: ["'none'"],
         formAction: ["'none'"],
         frameAncestors: ["'none'"],
