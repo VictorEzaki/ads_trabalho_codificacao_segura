@@ -7,10 +7,12 @@ const Expense = ExpenseModel.Expense;
 const User = UserModel.User;
 
 
-// Categoria e despesa
+// Categoria e despesa (não deixa excluir categoria que tem despesas)
 Category.hasMany(Expense, {
     foreignKey: 'categoryId',
-    as: 'expenses'
+    as: 'expenses',
+    onDelete: 'RESTRICT',
+    onUpdate: 'CASCADE'
 });
 
 Expense.belongsTo(Category, {
@@ -28,4 +30,18 @@ User.hasMany(Expense, {
 Expense.belongsTo(User, {
     foreignKey: 'userId',
     as: 'users'
-})
+});
+
+
+// Usuário e categoria (dono da categoria)
+User.hasMany(Category, {
+    foreignKey: 'userId',
+    as: 'categories',
+    onDelete: 'RESTRICT',
+    onUpdate: 'CASCADE'
+});
+
+Category.belongsTo(User, {
+    foreignKey: 'userId',
+    as: 'users'
+});

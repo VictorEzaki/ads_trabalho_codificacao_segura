@@ -3,6 +3,8 @@ const jwt = require('jsonwebtoken');
 const bcrypt = require('bcrypt');
 const authConfig = require('../config/auth');
 const HttpError = require('../errors/HttpError');
+const sequelize = require('../models/database');
+const CategoryModel = require('../models/category');
 
 class UserController {
     constructor() {
@@ -56,7 +58,13 @@ class UserController {
 
         const hashPassword = await bcrypt.hash(password, 10);
         
-        const user = await UserModel.createUser(email, hashPassword, name);
+        // cria o usuário e as categorias padrão dele de uma vez (tudo ou nada)
+        const user = await sequelize.transaction(async (transaction) => {
+            const createdUser = await UserModel.createUser(email, hashPassword, name, transaction);
+            await CategoryModel.createDefaults(createdUser.id, transaction);
+
+            return createdUser;
+        });
         
         const userJson = user.toJSON();
         

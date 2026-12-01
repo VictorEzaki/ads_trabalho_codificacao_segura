@@ -1,5 +1,7 @@
 const { DataTypes } = require('sequelize'); 
 const sequelize = require('./database.js');
+const CategoryModel = require('./category.js');
+const ExpenseModel = require('./expense.js');
 
 const db = sequelize.define('users', {
     id: {
@@ -30,8 +32,8 @@ class UserModel {
         return db.findAll();
     }
     
-    async createUser(email, password, name) {
-        return db.create({ email, password, name });
+    async createUser(email, password, name, transaction) {
+        return db.create({ email, password, name }, { transaction });
     }
     
     async getUserByEmail(email) {
@@ -58,9 +60,16 @@ class UserModel {
         return user;
     }
     
+    // As categorias usam FK RESTRICT, então apaga despesas e categorias do usuário antes dele
     async deleteUser(id) {
-        return db.destroy({
-            where: { id }
+        return sequelize.transaction(async (transaction) => {
+            await ExpenseModel.Expense.destroy({ where: { userId: id }, transaction });
+            await CategoryModel.Category.destroy({ where: { userId: id }, transaction });
+
+            return db.destroy({
+                where: { id },
+                transaction
+            });
         });
     }
     

@@ -1,11 +1,10 @@
 // req, res
 const CategoryController = require('../controllers/category');
-const HttpError = require('./../errors/HttpError');
 
 class CategoryView {
     async getAll(req, res, next) {
         try {
-            const categories = await CategoryController.getAll();
+            const categories = await CategoryController.getAll(req.user.id);
 
             res.status(200).json(categories);
         } catch (error) {
@@ -17,7 +16,7 @@ class CategoryView {
         try {
             const { id } = req.params;
 
-            const category = await CategoryController.getById(Number(id));
+            const category = await CategoryController.getById(Number(id), req.user.id);
 
             res.status(200).json(category);
         } catch (error) {
@@ -29,11 +28,11 @@ class CategoryView {
         try {
             const { name, description } = req.body;
 
-            const category = await CategoryController.create(name, description);
+            const category = await CategoryController.create(name, description, req.user.id);
 
             res.status(201).json(category);
         } catch (error) {
-            next(error)
+            next(error);
         }
     }
 
@@ -42,11 +41,11 @@ class CategoryView {
             const { name, description } = req.body;
             const { id } = req.params;
 
-            const category = await CategoryController.update(name, description, Number(id));
+            const category = await CategoryController.update(name, description, Number(id), req.user.id);
 
             res.status(200).json(category);
         } catch (error) {
-            next(error)
+            next(error);
         }
     }
 
@@ -54,11 +53,11 @@ class CategoryView {
         try {
             const { id } = req.params;
 
-            await CategoryController.delete(Number(id));
+            await CategoryController.delete(Number(id), req.user.id);
 
             res.status(204).send();
         } catch (error) {
-            next(error)
+            next(error);
         }
     }
 }

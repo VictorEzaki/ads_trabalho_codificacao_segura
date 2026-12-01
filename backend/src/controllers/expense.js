@@ -55,7 +55,7 @@ class ExpenseController {
             throw new HttpError(400, 'Categoria é um campo obrigatório.');
         }
         
-        const categoryExists = await CategoryModel.getById(categoryId);
+        const categoryExists = await CategoryModel.getById(categoryId, userId);
         if (!categoryExists) {
             throw new HttpError(404, 'Categoria não encontrada.');
         }
@@ -112,7 +112,7 @@ class ExpenseController {
             throw new HttpError(400, 'Categoria é um campo obrigatório.');
         }
         
-        const categoryExists = await CategoryModel.getById(categoryId);
+        const categoryExists = await CategoryModel.getById(categoryId, userId);
         if (!categoryExists) {
             throw new HttpError(404, 'Categoria não encontrada.');
         }

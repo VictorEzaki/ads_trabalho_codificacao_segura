@@ -7,6 +7,7 @@ const swaggerUi = require('swagger-ui-express');
 const swaggerSpec = require('./swagger');
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
+const { Sequelize } = require('sequelize');
 const sequelize = require('./models/database.js');
 require('./models/associations');
 
@@ -29,6 +30,18 @@ async function main() {
     await sequelize.authenticate();
     console.log('Autenticação com sucesso!');
     
+    // Garante o schema novo (dono da categoria) mesmo que `npm run db:migrate` não tenha sido rodado.
+    const queryInterface = sequelize.getQueryInterface();
+    const tables = await queryInterface.showAllTables();
+    const tableNames = tables.map((t) => (typeof t === 'string' ? t : t.tableName));
+    if (tableNames.includes('categories') && tableNames.includes('expenses') && tableNames.includes('users')) {
+      const categoryColumns = await queryInterface.describeTable('categories');
+      if (!categoryColumns.userId) {
+        console.log('Aplicando migration de dono da categoria...');
+        await require('./migrations/20261130120000-add-owner-to-categories-and-restrict-fk.js').up(queryInterface, Sequelize);
+      }
+    }
+
     await sequelize.sync({ force: false });
     console.log('Sincronização com banco de dados realizada.');
     console.log('Conexão com o banco de dados estabelecida com sucesso.');
