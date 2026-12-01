@@ -6,6 +6,7 @@ const cookieParser = require('cookie-parser');
 const app = express();
 const errorHandlerMiddleware = require('./middlewares/errorHandler.js');
 const csrfMiddleware = require('./middlewares/csrf.js');
+const validateContentTypeMiddleware = require('./middlewares/validateContentType.js');
 const { createSecurityHeadersMiddleware } = require('./middlewares/securityHeaders.js');
 const HttpError = require('./errors/HttpError.js');
 
@@ -42,7 +43,14 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'X-CSRF-Token'],
 }));
 app.use(cookieParser());
-app.use(express.json());
+app.use('/api', validateContentTypeMiddleware);
+app.use(express.json({ limit: '10kb' }));
+app.use((req, res, next) => {
+  if (req.body === undefined) {
+    req.body = {};
+  }
+  return next();
+});
 
 app.use('/api', csrfMiddleware);
 app.use('/api', ExpenseRouter);

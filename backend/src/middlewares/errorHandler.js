@@ -8,8 +8,23 @@ const errorHandlerMiddleware = (error, req, res, next) => {
         return res.status(400).json({ message });
     }
 
-    if (error?.type === 'entity.parse.failed') {
+    if (
+        error?.type === 'entity.parse.failed' ||
+        (error instanceof SyntaxError && error?.status === 400 && 'body' in error)
+    ) {
         return res.status(400).json({ message: 'Corpo da requisição JSON inválido.' });
+    }
+
+    if (error?.type === 'entity.too.large') {
+        return res.status(413).json({ message: 'O corpo da requisição excede o limite máximo permitido.' });
+    }
+
+    if (error?.type === 'charset.unsupported' || error?.type === 'encoding.unsupported') {
+        return res.status(415).json({ message: 'Codificação ou tipo de mídia não suportado.' });
+    }
+
+    if (error?.message === 'Multipart: Boundary not found') {
+        return res.status(400).json({ message: 'Requisição multipart/form-data inválida.' });
     }
 
     if (
