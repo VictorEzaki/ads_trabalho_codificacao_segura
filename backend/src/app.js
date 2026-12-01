@@ -1,53 +1,72 @@
-const express = require("express");
+require('dotenv').config();
+
+const express = require('express');
 const cors = require('cors');
+const cookieParser = require('cookie-parser');
 const app = express();
 const errorHandlerMiddleware = require('./middlewares/errorHandler.js');
+const csrfMiddleware = require('./middlewares/csrf.js');
+const { createSecurityHeadersMiddleware } = require('./middlewares/securityHeaders.js');
+const HttpError = require('./errors/HttpError.js');
 
-const swaggerUi = require('swagger-ui-express');
-const swaggerSpec = require('./swagger');
-app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+app.use(createSecurityHeadersMiddleware());
+
+if (process.env.NODE_ENV !== 'production') {
+  const swaggerUi = require('swagger-ui-express');
+  const swaggerSpec = require('./swagger');
+  app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+}
 
 const { Sequelize } = require('sequelize');
 const sequelize = require('./models/database.js');
 require('./models/associations');
 
 const ExpenseRouter = require('./routes/expense.js');
+const IncomeRouter = require('./routes/income.js');
 const UserRouter = require('./routes/user.js');
 const CategoryRouter = require('./routes/category.js');
 
-app.use(cors());
+const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:5173')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+    return callback(new HttpError(403, 'Origem não permitida pelo CORS.'));
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'X-CSRF-Token'],
+}));
+app.use(cookieParser());
 app.use(express.json());
 
+app.use('/api', csrfMiddleware);
 app.use('/api', ExpenseRouter);
+app.use('/api', IncomeRouter);
 app.use('/api', UserRouter);
 app.use('/api', CategoryRouter);
 
 app.use(errorHandlerMiddleware);
+
+const PORT = Number(process.env.PORT) || 3001;
 
 async function main() {
   try {
     console.log('Iniciando conexão com o banco de dados...');
     await sequelize.authenticate();
     console.log('Autenticação com sucesso!');
-    
-    // Garante o schema novo (dono da categoria) mesmo que `npm run db:migrate` não tenha sido rodado.
-    const queryInterface = sequelize.getQueryInterface();
-    const tables = await queryInterface.showAllTables();
-    const tableNames = tables.map((t) => (typeof t === 'string' ? t : t.tableName));
-    if (tableNames.includes('categories') && tableNames.includes('expenses') && tableNames.includes('users')) {
-      const categoryColumns = await queryInterface.describeTable('categories');
-      if (!categoryColumns.userId) {
-        console.log('Aplicando migration de dono da categoria...');
-        await require('./migrations/20261130120000-add-owner-to-categories-and-restrict-fk.js').up(queryInterface, Sequelize);
-      }
-    }
 
     await sequelize.sync({ force: false });
     console.log('Sincronização com banco de dados realizada.');
     console.log('Conexão com o banco de dados estabelecida com sucesso.');
-    
-    const server = app.listen(3001, () => {
-      console.info(`✅ Servidor rodando na porta 3001`);
+
+    const server = app.listen(PORT, () => {
+      console.info(`✅ Servidor rodando na porta ${PORT}`);
     });
 
     server.on('error', (error) => {

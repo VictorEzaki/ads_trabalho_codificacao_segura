@@ -3,6 +3,8 @@ const express = require('express');
 const router = express.Router();
 const UserView = require('../views/user');
 const authMiddleware = require('../middlewares/auth');
+const rateLimiteLogin = require('../middlewares/rateLimiteLogin');
+const { requireRole } = require('../middlewares/authorize');
 
 /**
  * @swagger
@@ -101,7 +103,57 @@ router.post("/users", UserView.create);
  *               UserFieldsObrigatorio:
  *                 $ref: '#/components/examples/UserFieldsObrigatorio'
  */
-router.post("/auth/login", UserView.login);
+router.post("/auth/login", rateLimiteLogin, UserView.login);
+
+/**
+ * @swagger
+ * /auth/refresh:
+ *   post:
+ *     summary: Renovar sessão (Access e Refresh Token via cookies com rotação)
+ *     tags: [Auth]
+ *     security:
+ *       - csrfToken: []
+ *     responses:
+ *       200:
+ *         description: Sessão renovada com sucesso (novos cookies definidos)
+ *       401:
+ *         description: Refresh token ausente, inválido, expirado ou reutilizado
+ *       403:
+ *         description: Token CSRF inválido ou ausente
+ */
+router.post("/auth/refresh", UserView.refresh);
+
+/**
+ * @swagger
+ * /auth/logout:
+ *   post:
+ *     summary: Encerrar sessão revogando o refresh token e limpando os cookies
+ *     tags: [Auth]
+ *     security:
+ *       - csrfToken: []
+ *     responses:
+ *       204:
+ *         description: Logout realizado com sucesso
+ *       403:
+ *         description: Token CSRF inválido ou ausente
+ */
+router.post("/auth/logout", UserView.logout);
+
+/**
+ * @swagger
+ * /auth/me:
+ *   get:
+ *     summary: Retorna os dados do usuário autenticado via cookie HttpOnly
+ *     tags: [Auth]
+ *     security:
+ *       - cookieAuth: []
+ *     responses:
+ *       200:
+ *         description: Dados do usuário autenticado
+ *       401:
+ *         description: Não autenticado
+ */
+router.get("/auth/me", authMiddleware, UserView.me);
 
 /**
  * @swagger
@@ -110,7 +162,7 @@ router.post("/auth/login", UserView.login);
  *     summary: Retorna todos os usuários
  *     tags: [Users]
  *     security:
- *       - bearerAuth: []
+ *       - cookieAuth: []
  *     responses:
  *       200:
  *         description: Objeto de usuário
@@ -130,7 +182,104 @@ router.post("/auth/login", UserView.login);
  *       500:
  *          description: Ocorreu um erro ao buscar usuários
  */
-router.get("/users", authMiddleware, UserView.getAll);
+router.get("/users", authMiddleware, requireRole('admin'), UserView.getAll);
+
+/**
+ * @swagger
+ * /family/users:
+ *   get:
+ *     summary: Listar usuários filhos da família do administrador
+ *     tags: [Family]
+ *     security:
+ *       - cookieAuth: []
+ *     responses:
+ *       200:
+ *         description: Lista de dependentes da família
+ *       403:
+ *         description: Acesso negado (somente administradores)
+ */
+router.get("/family/users", authMiddleware, requireRole('admin'), UserView.getFamilyMembers);
+
+/**
+ * @swagger
+ * /family/users:
+ *   post:
+ *     summary: Criar usuário dependente (role user) vinculado ao administrador autenticado
+ *     tags: [Family]
+ *     security:
+ *       - cookieAuth: []
+ *       - csrfToken: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [name, email, password]
+ *             properties:
+ *               name:
+ *                 type: string
+ *               email:
+ *                 type: string
+ *               password:
+ *                 type: string
+ *     responses:
+ *       201:
+ *         description: Dependente criado com sucesso
+ *       403:
+ *         description: Acesso negado (somente administradores)
+ */
+router.post("/family/users", authMiddleware, requireRole('admin'), UserView.createFamilyMember);
+
+/**
+ * @swagger
+ * /family/users/{id}:
+ *   put:
+ *     summary: Editar usuário dependente da própria família
+ *     tags: [Family]
+ *     security:
+ *       - cookieAuth: []
+ *       - csrfToken: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     responses:
+ *       200:
+ *         description: Dependente atualizado com sucesso
+ *       403:
+ *         description: Acesso negado (somente administradores)
+ *       404:
+ *         description: Usuário não encontrado
+ */
+router.put("/family/users/:id", authMiddleware, requireRole('admin'), UserView.updateFamilyMember);
+
+/**
+ * @swagger
+ * /family/users/{id}:
+ *   delete:
+ *     summary: Remover usuário dependente da própria família
+ *     tags: [Family]
+ *     security:
+ *       - cookieAuth: []
+ *       - csrfToken: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     responses:
+ *       204:
+ *         description: Dependente removido com sucesso
+ *       403:
+ *         description: Acesso negado (somente administradores)
+ *       404:
+ *         description: Usuário não encontrado
+ */
+router.delete("/family/users/:id", authMiddleware, requireRole('admin'), UserView.deleteFamilyMember);
 /**
  * @swagger
  * /users/{id}:
@@ -138,7 +287,7 @@ router.get("/users", authMiddleware, UserView.getAll);
  *     summary: Buscar usuário por ID
  *     tags: [Users]
  *     security:
- *       - bearerAuth: []
+ *       - cookieAuth: []
  *     parameters:
  *       - in: path
  *         name: id
@@ -173,7 +322,7 @@ router.get("/users/:id", authMiddleware, UserView.getById);
  *     summary: Editar um usuário
  *     tags: [Users]
  *     security:
- *       - bearerAuth: []
+ *       - cookieAuth: []
  *     parameters:
  *       - in: path
  *         name: id
@@ -251,7 +400,7 @@ router.put("/users/:id", authMiddleware, UserView.update);
  *     summary: Deletar um usuário
  *     tags: [Users]
  *     security:
- *       - bearerAuth: []
+ *       - cookieAuth: []
  *     parameters:
  *       - in: path
  *         name: id
@@ -288,6 +437,6 @@ router.put("/users/:id", authMiddleware, UserView.update);
  *       404:
  *         description: Nenhum usuário encontrado
  */
-router.delete("/users/:id", authMiddleware, UserView.delete);
+router.delete("/users/:id", authMiddleware, requireRole('admin'), UserView.delete);
 
 module.exports = router;

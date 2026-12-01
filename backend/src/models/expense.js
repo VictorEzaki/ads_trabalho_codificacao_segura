@@ -2,6 +2,7 @@ const sequelize = require('./database.js');
 const { fn, col, Op } = require('sequelize');
 const { DataTypes } = require('sequelize');
 const CategoryModel = require('./category.js');
+const UserModel = require('./user.js');
 
 const db = sequelize.define('expenses', {
     id: {
@@ -58,6 +59,10 @@ class ExpenseModel {
     constructor() { }
     
     async getAll(categoryId, dateIni, dateFim, vlMin, vlMax, status, userId) {
+        if (Array.isArray(userId) && userId.length === 0) {
+            return [];
+        }
+
         const where = {};
         
         // filtrar por usuário
@@ -66,7 +71,7 @@ class ExpenseModel {
         }
 
         // filtrar categoria
-        if (categoryId) {
+        if (categoryId !== undefined && categoryId !== null) {
             where.categoryId = categoryId;
         }
         
@@ -80,10 +85,18 @@ class ExpenseModel {
             where.date = {
                 [Op.between]: [dateIni, dateFim]
             };
+        } else if (dateIni) {
+            where.date = {
+                [Op.gte]: dateIni
+            };
+        } else if (dateFim) {
+            where.date = {
+                [Op.lte]: dateFim
+            };
         }
         
         // valor mínimo
-        if (vlMin) {
+        if (vlMin !== undefined && vlMin !== null) {
             where.amount = {
                 ...where.amount,
                 [Op.gte]: vlMin
@@ -91,7 +104,7 @@ class ExpenseModel {
         }
         
         // valor máximo
-        if (vlMax) {
+        if (vlMax !== undefined && vlMax !== null) {
             where.amount = {
                 ...where.amount,
                 [Op.lte]: vlMax
@@ -99,8 +112,15 @@ class ExpenseModel {
         }
 
         return db.findAll({
-        where
-    });
+            where,
+            include: [
+                {
+                    model: UserModel.User,
+                    as: 'users',
+                    attributes: ['id', 'name', 'email']
+                }
+            ]
+        });
 
     }
     
@@ -114,7 +134,7 @@ class ExpenseModel {
         return db.create({ amount, date, description, status, categoryId, userId, receiptPath })
     }
     
-    async update(amount, date, description, status, categoryId, userId, id, receiptPath) {
+    async update(amount, date, description, status, categoryId, id, receiptPath) {
         const expense = await db.findByPk(id);
         
         if (!expense) {
@@ -126,7 +146,6 @@ class ExpenseModel {
         expense.description = description;
         expense.status = status;
         expense.categoryId = categoryId;
-        expense.userId = userId;
         if (receiptPath !== undefined) expense.receiptPath = receiptPath;
         
         await expense.save();
@@ -139,6 +158,20 @@ class ExpenseModel {
             where: { id }
         });
     }
+
+    async getReceiptPathsByUserId(userId) {
+        const expenses = await db.findAll({
+            attributes: ['receiptPath'],
+            where: {
+                userId,
+                receiptPath: {
+                    [Op.ne]: null
+                }
+            },
+            raw: true
+        });
+        return expenses.map((item) => item.receiptPath).filter(Boolean);
+    }
     
     async countByCategory(categoryId) {
         return db.count({
@@ -147,6 +180,10 @@ class ExpenseModel {
     }
     
     async getTotalExpenses(userId) {
+        if (Array.isArray(userId) && userId.length === 0) {
+            return { total: 0 };
+        }
+
         const total = await db.sum("amount", {
             where: {
                 userId: userId
@@ -159,6 +196,10 @@ class ExpenseModel {
     }
     
     async getQuantidadeExpenses(userId) {
+        if (Array.isArray(userId) && userId.length === 0) {
+            return { quantidade: 0 };
+        }
+
         const quantidade = await db.count({
             where: {
                 userId: userId
@@ -171,6 +212,10 @@ class ExpenseModel {
     }
     
     async getTotalExpensesByCategory(userId) {
+        if (Array.isArray(userId) && userId.length === 0) {
+            return [];
+        }
+
         const expensesByCategory = await db.findAll({
             attributes: [
                 [fn("SUM", col("expenses.amount")), "total"]

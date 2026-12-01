@@ -1,99 +1,91 @@
 // validações e regra de negócio
 const HttpError = require('../errors/HttpError');
 const CategoryModel = require('../models/category');
-const ExpenseModel = require('../models/expense');
 
 class CategoryController {
-    async getAll(userId) {
-        return await CategoryModel.getAll(userId);
+    async getAll() {   
+        return await CategoryModel.getAll();
     }
-
-    async getById(id, userId) {
+    
+    async getById(id) {
         if (!id) {
             throw new HttpError(400, 'ID é obrigatório.');
         }
-
+        
         if (id < 1) {
             throw new HttpError(400, 'ID não pode ser menor que 1.');
         }
-
-        // categoria de outro usuário se comporta como inexistente (404)
-        const category = await CategoryModel.getById(id, userId);
+        
+        const category = await CategoryModel.getById(id); 
         if (!category) {
             throw new HttpError(404, 'Categoria não encontrada.');
         }
 
         return category;
     }
-
-    async create(name, description, userId) {
+    
+    async create(name, description) {
         // verifica se foi enviado com o tipo correto(string)
         if (description !== undefined && typeof description !== "string") {
             throw new HttpError(400, "Descrição de categoria ausente ou inválido.");
         }
-
-        const categoryCreated = await CategoryModel.create(name, description, userId);
-
+        
+        const categoryCreated = await CategoryModel.create(name, description)
+        
         if (!categoryCreated) {
             throw new HttpError(500, 'Erro ao criar categoria.');
         }
 
         return categoryCreated;
     }
-
-    async update(name, description, id, userId) {
+    
+    async update(name, description, id) {
         // validações da regra de negócio
         // ID é obrigatório para edição
         if (!id) {
-            throw new HttpError(400, 'ID é obrigatório.');
+            throw new HttpError(400, 'ID é obrigatório.')
         }
-
+        
         // verifica se ID é maior que zero
         if (id < 1) {
-            throw new HttpError(400, 'ID não pode ser menor que 1.');
+            throw new HttpError(400, 'ID não pode ser menor que 1.')
         }
-
+        
         // verifica se foi enviado com o tipo correto(string)
         if (description !== undefined && typeof description !== "string") {
             throw new HttpError(400, "Descrição de categoria ausente ou inválido.");
         }
-
-        const category = await CategoryModel.getById(id, userId);
+        
+        const category = await CategoryModel.getById(id);
         if (!category) {
             throw new HttpError(404, 'Categoria não encontrada.');
         }
-
-        const categoryUpdated = await CategoryModel.update(name, description, id, userId);
+        
+        const categoryUpdated = await CategoryModel.update(name, description, id);
         if (!categoryUpdated) {
             throw new HttpError(500, 'Ocorreu um erro ao editar a categoria!');
         }
 
         return categoryUpdated;
     }
-
-    async delete(id, userId) {
-        // ID é obrigatório para exclusão
+    
+    async delete(id) {
+        // ID é obrigatório para edição
         if (!id) {
-            throw new HttpError(400, 'ID é obrigatório.');
+            throw new Error('ID é obrigatório.')
         }
-
+        
         // verifica se ID é maior que zero
         if (id < 1) {
-            throw new HttpError(400, 'ID não pode ser menor que 1.');
+            throw new Error('ID não pode ser menor que 1.')
         }
-
-        const category = await CategoryModel.getById(Number(id), userId);
+        
+        const category = await CategoryModel.getById(Number(id));
         if (!category) {
             throw new HttpError(404, 'Categoria não encontrada.');
         }
-
-        // FK com RESTRICT: não permite excluir categoria que ainda tem despesas
-        const totalExpenses = await ExpenseModel.countByCategory(Number(id));
-        if (totalExpenses > 0) {
-            throw new HttpError(409, 'Não é possível excluir uma categoria que possui despesas vinculadas.');
-        }
-
-        return CategoryModel.delete(Number(id), userId);
+        
+        return CategoryModel.delete(Number(id));
     }
 }
 

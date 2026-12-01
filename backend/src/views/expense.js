@@ -1,6 +1,7 @@
 // req, res
 const ExpenseController = require('../controllers/expense');
 const HttpError = require('./../errors/HttpError');
+const { parsePositiveId } = require('../utils/inputValidator');
 const fs = require('fs/promises');
 const path = require('path');
 
@@ -10,11 +11,8 @@ class ExpenseView {
     async getAll(req, res, next) {
         try {
             const { categoryId, dateIni, dateFim, vlMin, vlMax, status } = req.query;
-            const userId  = req.user.id;
-            console.log(vlMin);
-            console.log(vlMax);
             
-            const expenses = await ExpenseController.getAll(categoryId, dateIni, dateFim, vlMin, vlMax, status, userId);
+            const expenses = await ExpenseController.getAll(categoryId, dateIni, dateFim, vlMin, vlMax, status, req.user);
             
             res.status(200).json(expenses);
         } catch (error) {
@@ -26,7 +24,7 @@ class ExpenseView {
         try {
             const { id } = req.params;
             
-            const expense = await ExpenseController.getById(Number(id));
+            const expense = await ExpenseController.getById(id, req.user);
             
             res.status(200).json(expense);
         } catch (error) {
@@ -56,8 +54,8 @@ class ExpenseView {
             }
 
             const expense = await ExpenseController.create(
-                Number(amount), date, description, status,
-                Number(categoryId), userId, receiptPath
+                amount, date, description, status,
+                categoryId, userId, receiptPath
             );
 
             res.status(201).json(expense);
@@ -87,10 +85,10 @@ class ExpenseView {
                 receiptPath = req.file.filename;
             }
 
-            const previousReceipt = req.file ? await ExpenseController.getReceiptPathForUpdate(Number(id), req.user.id) : null;
+            const previousReceipt = req.file ? await ExpenseController.getReceiptPathForUpdate(id, req.user) : null;
             const expense = await ExpenseController.update(
-                amount === undefined ? undefined : Number(amount), date, description, status,
-                categoryId === undefined ? undefined : Number(categoryId), req.user.id, Number(id), receiptPath
+                amount, date, description, status,
+                categoryId, req.user, id, receiptPath
             );
 
             if (req.file && previousReceipt && previousReceipt !== receiptPath) {
@@ -105,12 +103,14 @@ class ExpenseView {
 
     async getReceipt(req, res, next) {
         try {
-            const filename = await ExpenseController.getReceipt(Number(req.params.id), req.user.id);
+            const safeId = parsePositiveId(req.params.id, 'ID');
+            const filename = await ExpenseController.getReceipt(safeId, req.user);
             const safePath = path.join(uploadDirectory, path.basename(filename));
             await fs.access(safePath);
             const disposition = req.query.download === 'true' ? 'attachment' : 'inline';
             res.setHeader('Content-Type', 'application/pdf');
-            res.setHeader('Content-Disposition', `${disposition}; filename="cupom-${req.params.id}.pdf"`);
+            res.setHeader('X-Content-Type-Options', 'nosniff');
+            res.setHeader('Content-Disposition', `${disposition}; filename="cupom-${safeId}.pdf"`);
             res.sendFile(safePath);
         } catch (error) {
             next(error);
@@ -121,7 +121,10 @@ class ExpenseView {
         try {
             const { id } = req.params;
             
-            await ExpenseController.delete(Number(id));
+            const deletedReceiptPath = await ExpenseController.delete(id, req.user);
+            if (deletedReceiptPath) {
+                await fs.unlink(path.join(uploadDirectory, path.basename(deletedReceiptPath))).catch(() => {});
+            }
             
             res.status(204).send();
         } catch (error) {

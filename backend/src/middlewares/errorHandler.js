@@ -1,14 +1,21 @@
 const HttpError = require('./../errors/HttpError.js');
 
 const errorHandlerMiddleware = (error, req, res, next) => {
-    if (error.name === 'MulterError') {
+    if (error?.name === 'MulterError') {
         const message = error.code === 'LIMIT_FILE_SIZE'
-            ? 'O PDF deve ter no máximo 10 MB.'
+            ? 'O arquivo deve ter no máximo 10 MB.'
             : 'Não foi possível receber o arquivo enviado.';
         return res.status(400).json({ message });
     }
 
-    if (error.message === 'Envie somente arquivos PDF.') {
+    if (error?.type === 'entity.parse.failed') {
+        return res.status(400).json({ message: 'Corpo da requisição JSON inválido.' });
+    }
+
+    if (
+        error?.message === 'Envie somente arquivos PDF.' ||
+        error?.message === 'Envie somente arquivos PDF ou PNG.'
+    ) {
         return res.status(400).json({ message: error.message });
     }
 
@@ -22,11 +29,8 @@ const errorHandlerMiddleware = (error, req, res, next) => {
         return res.status(error.status).json({ message: error.message });
     }
 
-    if (error instanceof Error) {
-        return res.status(500).json({ message: error.message });
-    }
-
-    return res.status(500).json({ message: "Erro interno do servidor!" });
+    console.error(`[ErrorHandler] ${req?.method || 'UNKNOWN'} ${req?.originalUrl || ''}:`, error);
+    return res.status(500).json({ message: 'Erro interno do servidor.' });
 };
 
 module.exports = errorHandlerMiddleware;

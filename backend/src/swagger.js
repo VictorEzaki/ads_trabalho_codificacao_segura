@@ -9,16 +9,21 @@ const swaggerDefinition = {
   },
   servers: [
     {
-      url: 'http://localhost:3000/api',
+      url: 'http://localhost:3001/api',
     },
   ],
   components: {
     securitySchemes: {
-      bearerAuth: {
-        type: "http",
-        scheme: "bearer",
-        bearerFormat: "JWT"
-      }
+      cookieAuth: {
+        type: 'apiKey',
+        in: 'cookie',
+        name: 'accessToken',
+      },
+      csrfToken: {
+        type: 'apiKey',
+        in: 'header',
+        name: 'X-CSRF-Token',
+      },
     },
     schemas: {
       ErrorResponse: {
@@ -37,7 +42,8 @@ const swaggerDefinition = {
           id: { type: 'integer', example: 1, readOnly: true },
           name: { type: 'string', example: 'Victor Ezaki' },
           email: { type: 'string', example: 'victor@email.com' },
-          password: { type: 'string', example: '123456' },
+          role: { type: 'string', enum: ['admin', 'user'], example: 'admin' },
+          parentId: { type: 'integer', nullable: true, example: null },
         },
       },
       
@@ -60,6 +66,26 @@ const swaggerDefinition = {
           status: { type: 'enum', example: 'PAGA' },
           categoryId: { type: 'integer', example: 1 },
           userId: { type: 'integer', example: 1 },
+        },
+      },
+
+      Income: {
+        type: 'object',
+        properties: {
+          id: { type: 'integer', example: 1, readOnly: true },
+          description: { type: 'string', example: 'Salário mensal' },
+          amount: { type: 'number', example: 4500.00 },
+          date: { type: 'string', format: 'date', example: '2026-11-05' },
+          receiptPath: { type: 'string', nullable: true, example: 'uuid.pdf' },
+        },
+      },
+
+      BalanceSummary: {
+        type: 'object',
+        properties: {
+          totalIncomes: { type: 'number', example: 4500.00 },
+          totalExpenses: { type: 'number', example: 1850.50 },
+          balance: { type: 'number', example: 2649.50 },
         },
       },
     },
