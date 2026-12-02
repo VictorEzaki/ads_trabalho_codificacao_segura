@@ -15,27 +15,59 @@ const db = sequelize.define('categories', {
         type: DataTypes.STRING,
         allowNull: false
     },
+    userId: {
+        type: DataTypes.INTEGER,
+        allowNull: false,
+        references: {
+            model: 'users',
+            key: 'id'
+        },
+        onDelete: 'RESTRICT',
+        onUpdate: 'CASCADE'
+    }
 });
+
+// Categorias que todo usuário novo recebe (cada um fica com a sua própria cópia)
+const DEFAULT_CATEGORIES = [
+    { name: 'Alimentação', description: 'Gastos com comida, restaurantes e supermercado' },
+    { name: 'Transporte', description: 'Uber, ônibus, combustível e deslocamentos' },
+    { name: 'Moradia', description: 'Aluguel, contas de casa e manutenção' },
+    { name: 'Saúde', description: 'Consultas, remédios e exames' },
+    { name: 'Lazer', description: 'Cinema, viagens, jogos e entretenimento' },
+    { name: 'Educação', description: 'Cursos, faculdade e materiais de estudo' }
+];
 
 class CategoryModel {
     constructor() {}
     
-    async getAll() {
-        return db.findAll();
-    }
-    
-    async getById(id) {
-        return db.findOne({
-            where: { id }
+    // Lista somente as categorias do dono informado
+    async getAll(userId) {
+        return db.findAll({
+            where: { userId }
         });
     }
     
-    async create(name, description) {
-        return db.create({name, description})
+    // Busca a categoria pelo id, restrita ao dono
+    async getById(id, userId) {
+        return db.findOne({
+            where: { id, userId }
+        });
     }
     
-    async update(name, description, id) {
-        const category = await db.findByPk(id);
+    async create(name, description, userId) {
+        return db.create({name, description, userId})
+    }
+
+    // Cria o conjunto padrão de categorias para o usuário
+    async createDefaults(userId, transaction) {
+        return db.bulkCreate(
+            DEFAULT_CATEGORIES.map((category) => ({ ...category, userId })),
+            { transaction }
+        );
+    }
+    
+    async update(name, description, id, userId) {
+        const category = await db.findOne({ where: { id, userId } });
         
         if (!category) {
             return null;
@@ -49,14 +81,15 @@ class CategoryModel {
         return category;
     }
     
-    async delete(id) {
+    async delete(id, userId) {
         return db.destroy({
-            where: { id }
+            where: { id, userId }
         });
     }
 }
 
 const categoryModel = new CategoryModel();
 categoryModel.Category = db;
+categoryModel.DEFAULT_CATEGORIES = DEFAULT_CATEGORIES;
 
 module.exports = categoryModel;

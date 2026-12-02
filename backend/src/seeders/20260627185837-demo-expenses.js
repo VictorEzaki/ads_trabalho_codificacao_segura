@@ -40,7 +40,7 @@ module.exports = {
         amount: 120.0,
         date: "2026-06-10",
         status: "PENDENTE",
-        categoryId: 4,
+        categoryId: 10,
         userId: 2
       },
       {
@@ -48,7 +48,7 @@ module.exports = {
         amount: 199.99,
         date: "2026-06-12",
         status: "PAGA",
-        categoryId: 6,
+        categoryId: 12,
         userId: 2
       },
       {

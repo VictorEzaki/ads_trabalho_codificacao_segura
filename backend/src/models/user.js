@@ -46,8 +46,8 @@ class UserModel {
         return db.findAll();
     }
     
-    async createUser(email, password, name, { role = 'admin', parentId = null } = {}) {
-        return db.create({ email, password, name, role, parentId });
+    async createUser(email, password, name, { role = 'admin', parentId = null, transaction } = {}) {
+        return db.create({ email, password, name, role, parentId }, { transaction });
     }
     
     async getUserByEmail(email) {
@@ -98,9 +98,24 @@ class UserModel {
         return user;
     }
     
+    // As categorias usam FK RESTRICT: apaga despesas da família e categorias antes do usuário.
+    // Os usuários filhos (parentId) saem em cascata junto com o admin.
     async deleteUser(id) {
-        return db.destroy({
-            where: { id }
+        // require tardio: evita dependência circular entre os models
+        const CategoryModel = require('./category.js');
+        const ExpenseModel = require('./expense.js');
+
+        return sequelize.transaction(async (transaction) => {
+            const children = await db.findAll({ attributes: ['id'], where: { parentId: id }, transaction });
+            const familyIds = [id, ...children.map((child) => child.id)];
+
+            await ExpenseModel.Expense.destroy({ where: { userId: familyIds }, transaction });
+            await CategoryModel.Category.destroy({ where: { userId: id }, transaction });
+
+            return db.destroy({
+                where: { id },
+                transaction
+            });
         });
     }
 

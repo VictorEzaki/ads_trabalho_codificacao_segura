@@ -14,7 +14,9 @@ const RefreshToken = RefreshTokenModel.RefreshToken;
 // Categoria e despesa
 Category.hasMany(Expense, {
     foreignKey: 'categoryId',
-    as: 'expenses'
+    as: 'expenses',
+    onDelete: 'RESTRICT',
+    onUpdate: 'CASCADE'
 });
 
 Expense.belongsTo(Category, {
@@ -30,6 +32,20 @@ User.hasMany(Expense, {
 });
 
 Expense.belongsTo(User, {
+    foreignKey: 'userId',
+    as: 'users'
+});
+
+
+// Usuário e categoria (dono da categoria)
+User.hasMany(Category, {
+    foreignKey: 'userId',
+    as: 'categories',
+    onDelete: 'RESTRICT',
+    onUpdate: 'CASCADE'
+});
+
+Category.belongsTo(User, {
     foreignKey: 'userId',
     as: 'users'
 });

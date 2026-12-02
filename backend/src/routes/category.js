@@ -195,6 +195,8 @@ router.put("/categories/:id", authMiddleware, requireRole('admin'), CategoryView
  *                 $ref: '#/components/examples/IdValid'
  *       404:
  *         description: Categoria não encontrada
+ *       409:
+ *         description: Categoria possui despesas vinculadas
  *       500:
  *         description: Erro interno do servidor 
  */

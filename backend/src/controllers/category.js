@@ -1,6 +1,7 @@
 // validações e regra de negócio
 const HttpError = require('../errors/HttpError');
 const CategoryModel = require('../models/category');
+const ExpenseModel = require('../models/expense');
 const { parsePositiveId, sanitizeText } = require('../utils/inputValidator');
 
 function validateCategoryPayload(name, description) {
@@ -21,14 +22,17 @@ function validateCategoryPayload(name, description) {
     return { safeName, safeDescription };
 }
 
+// ownerId = id do dono das categorias (admin da família), já resolvido pela view
 class CategoryController {
-    async getAll() {
-        return await CategoryModel.getAll();
+    async getAll(ownerId) {
+        return await CategoryModel.getAll(ownerId);
     }
 
-    async getById(id) {
+    async getById(id, ownerId) {
         const safeId = parsePositiveId(id, 'ID');
-        const category = await CategoryModel.getById(safeId);
+
+        // categoria de outro dono se comporta como inexistente (404)
+        const category = await CategoryModel.getById(safeId, ownerId);
         if (!category) {
             throw new HttpError(404, 'Categoria não encontrada.');
         }
@@ -36,10 +40,10 @@ class CategoryController {
         return category;
     }
 
-    async create(name, description) {
+    async create(name, description, ownerId) {
         const { safeName, safeDescription } = validateCategoryPayload(name, description);
 
-        const categoryCreated = await CategoryModel.create(safeName, safeDescription);
+        const categoryCreated = await CategoryModel.create(safeName, safeDescription, ownerId);
         if (!categoryCreated) {
             throw new HttpError(500, 'Erro ao criar categoria.');
         }
@@ -47,16 +51,16 @@ class CategoryController {
         return categoryCreated;
     }
 
-    async update(name, description, id) {
+    async update(name, description, id, ownerId) {
         const safeId = parsePositiveId(id, 'ID');
         const { safeName, safeDescription } = validateCategoryPayload(name, description);
 
-        const category = await CategoryModel.getById(safeId);
+        const category = await CategoryModel.getById(safeId, ownerId);
         if (!category) {
             throw new HttpError(404, 'Categoria não encontrada.');
         }
 
-        const categoryUpdated = await CategoryModel.update(safeName, safeDescription, safeId);
+        const categoryUpdated = await CategoryModel.update(safeName, safeDescription, safeId, ownerId);
         if (!categoryUpdated) {
             throw new HttpError(500, 'Ocorreu um erro ao editar a categoria!');
         }
@@ -64,15 +68,21 @@ class CategoryController {
         return categoryUpdated;
     }
 
-    async delete(id) {
+    async delete(id, ownerId) {
         const safeId = parsePositiveId(id, 'ID');
 
-        const category = await CategoryModel.getById(safeId);
+        const category = await CategoryModel.getById(safeId, ownerId);
         if (!category) {
             throw new HttpError(404, 'Categoria não encontrada.');
         }
 
-        return CategoryModel.delete(safeId);
+        // FK com RESTRICT: não permite excluir categoria que ainda tem despesas
+        const totalExpenses = await ExpenseModel.countByCategory(safeId);
+        if (totalExpenses > 0) {
+            throw new HttpError(409, 'Não é possível excluir uma categoria que possui despesas vinculadas.');
+        }
+
+        return CategoryModel.delete(safeId, ownerId);
     }
 }
 

@@ -33,7 +33,7 @@ const db = sequelize.define('expenses', {
             model: 'categories',
             key: 'id'
         },
-        onDelete: 'CASCADE',
+        onDelete: 'RESTRICT',
         onUpdate: 'CASCADE'
     },
     receiptPath: {
@@ -156,6 +156,12 @@ class ExpenseModel {
     async delete(id) {
         return db.destroy({
             where: { id }
+        });
+    }
+
+    async countByCategory(categoryId) {
+        return db.count({
+            where: { categoryId }
         });
     }
 

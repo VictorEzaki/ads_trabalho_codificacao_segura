@@ -34,6 +34,12 @@ const errorHandlerMiddleware = (error, req, res, next) => {
         return res.status(400).json({ message: error.message });
     }
 
+    if (error?.name === 'SequelizeForeignKeyConstraintError') {
+        return res.status(409).json({
+            message: 'Operação não permitida: existem registros vinculados a este item.'
+        });
+    }
+
     if (error instanceof HttpError) {
         return res.status(error.status).json({ message: error.message });
     }

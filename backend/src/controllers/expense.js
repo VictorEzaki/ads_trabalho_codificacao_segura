@@ -2,6 +2,7 @@
 const CategoryModel = require('../models/category');
 const ExpenseModel = require('../models/expense');
 const UserModel = require('../models/user');
+const { getCategoryOwnerId } = require('../utils/categoryOwner');
 const HttpError = require('../errors/HttpError');
 const {
     parsePositiveId,
@@ -42,6 +43,20 @@ class ExpenseController {
             return [userId, ...childIds];
         }
         return [userId];
+    }
+
+    // Dono das categorias que o usuário pode usar (admin da família)
+    async getCategoryOwnerForUser(currentUser) {
+        const userId = parsePositiveId(currentUser?.id ?? currentUser, 'Usuário');
+        const user = currentUser && typeof currentUser === 'object' && currentUser.role
+            ? currentUser
+            : await UserModel.getUserById(userId);
+
+        if (!user) {
+            throw new HttpError(404, 'Usuário não encontrado.');
+        }
+
+        return getCategoryOwnerId(user);
     }
 
     async findAuthorizedExpense(expenseId, currentUser, notFoundMessage = 'Despesa não encontrada.') {
@@ -109,7 +124,7 @@ class ExpenseController {
         };
     }
 
-    async validateExpensePayload({ amount, date, description, status, categoryId }) {
+    async validateExpensePayload({ amount, date, description, status, categoryId }, currentUser) {
         const safeAmount = parsePositiveAmount(amount, 'Valor da despesa');
         const safeDate = validatePastOrTodayDate(date, 'Data da despesa');
         const safeDescription = sanitizeText(description, {
@@ -121,7 +136,9 @@ class ExpenseController {
         const safeStatus = validateExpenseStatus(status);
         const safeCategoryId = parsePositiveId(categoryId, 'Categoria');
 
-        const categoryExists = await CategoryModel.getById(safeCategoryId);
+        // a categoria precisa pertencer à família do usuário
+        const categoryOwnerId = await this.getCategoryOwnerForUser(currentUser);
+        const categoryExists = await CategoryModel.getById(safeCategoryId, categoryOwnerId);
         if (!categoryExists) {
             throw new HttpError(404, 'Categoria não encontrada.');
         }
@@ -169,7 +186,7 @@ class ExpenseController {
             description,
             status,
             categoryId,
-        });
+        }, safeUserId);
 
         const expenseCreated = await ExpenseModel.create(
             safePayload.amount,
@@ -196,7 +213,7 @@ class ExpenseController {
             description,
             status,
             categoryId,
-        });
+        }, currentUser);
 
         await this.findAuthorizedExpense(safeId, currentUser);
 

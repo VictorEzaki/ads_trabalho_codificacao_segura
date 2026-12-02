@@ -2,6 +2,7 @@ const bcrypt = require('bcrypt');
 const UserModel = require('../models/user');
 const ExpenseModel = require('../models/expense');
 const RefreshTokenModel = require('../models/refreshToken');
+const CategoryModel = require('../models/category');
 const sequelize = require('../models/database');
 const HttpError = require('../errors/HttpError');
 const { parsePositiveId, sanitizeText } = require('../utils/inputValidator');
@@ -143,10 +144,17 @@ class UserController {
 
         const hashPassword = await bcrypt.hash(safePassword, 10);
 
-        // Cadastro público (/register) cria sempre um administrador independente
-        const user = await UserModel.createUser(safeEmail, hashPassword, safeName, {
-            role: 'admin',
-            parentId: null,
+        // Cadastro público (/register) cria sempre um administrador independente.
+        // O usuário e as categorias padrão dele são criados juntos (tudo ou nada).
+        const user = await sequelize.transaction(async (transaction) => {
+            const createdUser = await UserModel.createUser(safeEmail, hashPassword, safeName, {
+                role: 'admin',
+                parentId: null,
+                transaction,
+            });
+            await CategoryModel.createDefaults(createdUser.id, transaction);
+
+            return createdUser;
         });
 
         return this.mapUser(user);
