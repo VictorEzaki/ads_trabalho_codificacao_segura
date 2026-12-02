@@ -1,13 +1,13 @@
 "use strict";
 
 /**
- * 1) Cria categories.userId (dono da categoria) com FK RESTRICT.
+ * 1) Cria categories.userId (dono da categoria = admin da família) com FK RESTRICT.
  * 2) Troca a FK expenses.categoryId de CASCADE para RESTRICT.
  *
- * Categorias que já existiam passam a ser do usuário da primeira despesa que
- * as usa (ou do primeiro usuário, se não tiverem despesas). Quando outro
- * usuário também usava essa categoria, ele ganha uma cópia própria e as
- * despesas dele são apontadas para a cópia.
+ * Categorias que já existiam passam a ser do admin da família da primeira despesa
+ * que as usa (ou do primeiro usuário, se não tiverem despesas). Quando outra
+ * família também usava essa categoria, ela ganha uma cópia própria e as despesas
+ * dessa família passam a apontar para a cópia.
  */
 async function replaceCategoryFk(queryInterface, onDelete) {
     const refs = await queryInterface.getForeignKeyReferencesForTable("expenses");
@@ -37,17 +37,23 @@ module.exports = {
             return;
         }
 
+        // id do admin da família de quem registrou a despesa (usuário filho -> parentId)
+        const userColumns = await queryInterface.describeTable("users");
+        const familyOwner = userColumns.parentId ? "COALESCE(u.parentId, u.id)" : "u.id";
+
         // coluna nullable primeiro, para poder preencher os dados antigos
         await queryInterface.addColumn("categories", "userId", {
             type: Sequelize.INTEGER,
             allowNull: true
         });
 
-        // dono = usuário da primeira despesa da categoria
+        // dono = admin da família da primeira despesa da categoria
         await sequelize.query(`
             UPDATE categories c
             SET c.userId = (
-                SELECT e.userId FROM expenses e
+                SELECT ${familyOwner}
+                FROM expenses e
+                JOIN users u ON u.id = e.userId
                 WHERE e.categoryId = c.id
                 ORDER BY e.id LIMIT 1
             )
@@ -61,15 +67,16 @@ module.exports = {
             WHERE userId IS NULL
         `);
 
-        // categoria usada por outros usuários: cada um ganha a sua cópia
+        // categoria usada por outra família: cada família ganha a sua cópia
         const [pairs] = await sequelize.query(`
-            SELECT DISTINCT e.categoryId, e.userId
+            SELECT DISTINCT e.categoryId, ${familyOwner} AS ownerId
             FROM expenses e
+            JOIN users u ON u.id = e.userId
             JOIN categories c ON c.id = e.categoryId
-            WHERE c.userId <> e.userId
+            WHERE c.userId <> ${familyOwner}
         `);
 
-        for (const { categoryId, userId } of pairs) {
+        for (const { categoryId, ownerId } of pairs) {
             const [[category]] = await sequelize.query(
                 "SELECT name, description FROM categories WHERE id = :categoryId",
                 { replacements: { categoryId } }
@@ -77,13 +84,15 @@ module.exports = {
 
             const [newId] = await sequelize.query(
                 `INSERT INTO categories (name, description, userId, createdAt, updatedAt)
-                 VALUES (:name, :description, :userId, NOW(), NOW())`,
-                { replacements: { name: category.name, description: category.description, userId } }
+                 VALUES (:name, :description, :ownerId, NOW(), NOW())`,
+                { replacements: { name: category.name, description: category.description, ownerId } }
             );
 
             await sequelize.query(
-                "UPDATE expenses SET categoryId = :newId WHERE categoryId = :categoryId AND userId = :userId",
-                { replacements: { newId, categoryId, userId } }
+                `UPDATE expenses e JOIN users u ON u.id = e.userId
+                 SET e.categoryId = :newId
+                 WHERE e.categoryId = :categoryId AND ${familyOwner} = :ownerId`,
+                { replacements: { newId, categoryId, ownerId } }
             );
         }
 

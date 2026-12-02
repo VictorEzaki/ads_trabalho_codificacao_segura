@@ -2,6 +2,7 @@
 const CategoryModel = require('../models/category');
 const ExpenseModel = require('../models/expense');
 const UserModel = require('../models/user');
+const { getCategoryOwnerId } = require('../utils/categoryOwner');
 const HttpError = require('../errors/HttpError');
 const {
     parsePositiveId,
@@ -44,6 +45,20 @@ class ExpenseController {
         return [userId];
     }
 
+    // Dono das categorias que o usuário pode usar (admin da família)
+    async getCategoryOwnerForUser(currentUser) {
+        const userId = parsePositiveId(currentUser?.id ?? currentUser, 'Usuário');
+        const user = currentUser && typeof currentUser === 'object' && currentUser.role
+            ? currentUser
+            : await UserModel.getUserById(userId);
+
+        if (!user) {
+            throw new HttpError(404, 'Usuário não encontrado.');
+        }
+
+        return getCategoryOwnerId(user);
+    }
+
     async findAuthorizedExpense(expenseId, currentUser, notFoundMessage = 'Despesa não encontrada.') {
         const safeId = parsePositiveId(expenseId, 'ID');
         const expense = await ExpenseModel.getById(safeId);
@@ -59,7 +74,7 @@ class ExpenseController {
         return expense;
     }
 
-    async validateListFilters({ categoryId, dateIni, dateFim, vlMin, vlMax, status }) {
+    validateListFilters({ categoryId, dateIni, dateFim, vlMin, vlMax, status }) {
         validateScalarFilter(categoryId, 'Categoria');
         validateScalarFilter(dateIni, 'Data inicial');
         validateScalarFilter(dateFim, 'Data final');
@@ -98,19 +113,6 @@ class ExpenseController {
         if (safeVlMin !== null && safeVlMax !== null && safeVlMin > safeVlMax) {
             throw new HttpError(400, 'O valor mínimo não pode ser maior que o valor máximo.');
         }
-        
-        // Validações extras para tratamento
-        
-        // verifica se amount é number caso tenha sido enviado
-        if (amount !== undefined && typeof amount !== "number") {
-            throw new HttpError(400, "Valor de despesa inválido.");
-        }
-        
-        if (!categoryId) {
-            throw new HttpError(400, 'Categoria é um campo obrigatório.');
-        }
-        
-        const categoryExists = await CategoryModel.getById(categoryId, userId);
 
         return {
             categoryId: safeCategoryId,
@@ -122,7 +124,7 @@ class ExpenseController {
         };
     }
 
-    async validateExpensePayload({ amount, date, description, status, categoryId }) {
+    async validateExpensePayload({ amount, date, description, status, categoryId }, currentUser) {
         const safeAmount = parsePositiveAmount(amount, 'Valor da despesa');
         const safeDate = validatePastOrTodayDate(date, 'Data da despesa');
         const safeDescription = sanitizeText(description, {
@@ -134,7 +136,9 @@ class ExpenseController {
         const safeStatus = validateExpenseStatus(status);
         const safeCategoryId = parsePositiveId(categoryId, 'Categoria');
 
-        const categoryExists = await CategoryModel.getById(safeCategoryId);
+        // a categoria precisa pertencer à família do usuário
+        const categoryOwnerId = await this.getCategoryOwnerForUser(currentUser);
+        const categoryExists = await CategoryModel.getById(safeCategoryId, categoryOwnerId);
         if (!categoryExists) {
             throw new HttpError(404, 'Categoria não encontrada.');
         }
@@ -182,7 +186,7 @@ class ExpenseController {
             description,
             status,
             categoryId,
-        });
+        }, safeUserId);
 
         const expenseCreated = await ExpenseModel.create(
             safePayload.amount,
@@ -200,67 +204,28 @@ class ExpenseController {
 
         return expenseCreated;
     }
-    
-    async update(amount, date, description, status, categoryId, userId, id, receiptPath) {
-        // validações da regra de negócio
-        // ID é obrigatório para edição
-        if (!id) {
-            throw new HttpError(400, 'ID é obrigatório.')
-        }
-        
-        // verifica se ID é maior que zero
-        if (id < 1) {
-            throw new HttpError(400, 'ID não pode ser menor que 1.')
-        }
-        
-        // * O campo amount deve ser maior que zero
-        if (amount !== undefined && amount < 0) {
-            throw new HttpError(400, 'Valor da despesa não pode ser menor que zero.')
-        }
-        
-        // * O campo date não pode ser no futuro
-        if (date) {
-            const dateAtual = new Date().toISOString().split('T')[0];
-            const dateDespesa = new Date(date).toISOString().split('T')[0];
-            
-            if (dateDespesa > dateAtual) {
-                throw new HttpError(400, 'A data da despesa não pode ser maior que atual.');
-            }
-        }
-        
-        // validações extras para tratamento
-        
-        // verifica se amount é number caso tenha sido enviado
-        if (amount !== undefined && typeof amount !== "number") {
-            throw new HttpError(400, "Valor de despesa inválido.");
-        }
-        
-        if (!categoryId) {
-            throw new HttpError(400, 'Categoria é um campo obrigatório.');
-        }
-        
-        const categoryExists = await CategoryModel.getById(categoryId, userId);
-        if (!categoryExists) {
-            throw new HttpError(404, 'Categoria não encontrada.');
-        }
-        
-        // verifica se é uma data válida quando enviada
-        const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
-        if (date !== undefined && !dateRegex.test(date)) {
-            throw new HttpError(400, "Formato de data inválido. Use YYYY-MM-DD.");
-        }
-        
-        // verifica se foi enviado com o tipo correto(string)
-        if (description !== undefined && typeof description !== "string") {
-            throw new HttpError(400, "Descrição de despesa ausente ou inválido.");
-        }
-        
-        const expense = await ExpenseModel.getById(id);
-        if (!expense || Number(expense.userId) !== Number(userId)) {
-            throw new HttpError(404, 'Despesa não encontrada.');
-        }
-        
-        const expenseUpdated = await ExpenseModel.update(amount, date, description, status, categoryId, userId, id, receiptPath);
+
+    async update(amount, date, description, status, categoryId, currentUser, id, receiptPath) {
+        const safeId = parsePositiveId(id, 'ID');
+        const safePayload = await this.validateExpensePayload({
+            amount,
+            date,
+            description,
+            status,
+            categoryId,
+        }, currentUser);
+
+        await this.findAuthorizedExpense(safeId, currentUser);
+
+        const expenseUpdated = await ExpenseModel.update(
+            safePayload.amount,
+            safePayload.date,
+            safePayload.description,
+            safePayload.status,
+            safePayload.categoryId,
+            safeId,
+            receiptPath
+        );
         if (!expenseUpdated) {
             throw new HttpError(500, 'Ocorreu um erro ao editar a despesa!');
         }

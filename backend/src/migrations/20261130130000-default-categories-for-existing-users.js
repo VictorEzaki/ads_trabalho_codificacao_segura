@@ -10,16 +10,21 @@ const DEFAULT_CATEGORIES = [
 ];
 
 /**
- * Dá o conjunto padrão de categorias aos usuários que já existiam e
- * ainda não têm nenhuma categoria. Quem já tem categorias não é alterado.
+ * Dá o conjunto padrão de categorias aos admins que já existiam e ainda não têm
+ * nenhuma categoria. Usuários filhos (parentId) usam as categorias do admin.
+ * Quem já tem categorias não é alterado.
  */
 module.exports = {
     async up(queryInterface) {
         const sequelize = queryInterface.sequelize;
 
+        const userColumns = await queryInterface.describeTable("users");
+        const onlyAdmins = userColumns.parentId ? "AND u.parentId IS NULL" : "";
+
         const [users] = await sequelize.query(`
             SELECT u.id FROM users u
             WHERE NOT EXISTS (SELECT 1 FROM categories c WHERE c.userId = u.id)
+            ${onlyAdmins}
         `);
 
         for (const { id } of users) {

@@ -159,6 +159,12 @@ class ExpenseModel {
         });
     }
 
+    async countByCategory(categoryId) {
+        return db.count({
+            where: { categoryId }
+        });
+    }
+
     async getReceiptPathsByUserId(userId) {
         const expenses = await db.findAll({
             attributes: ['receiptPath'],
@@ -171,12 +177,6 @@ class ExpenseModel {
             raw: true
         });
         return expenses.map((item) => item.receiptPath).filter(Boolean);
-    }
-    
-    async countByCategory(categoryId) {
-        return db.count({
-            where: { categoryId }
-        });
     }
     
     async getTotalExpenses(userId) {

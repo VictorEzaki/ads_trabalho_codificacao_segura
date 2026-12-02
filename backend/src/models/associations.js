@@ -11,7 +11,7 @@ const User = UserModel.User;
 const RefreshToken = RefreshTokenModel.RefreshToken;
 
 
-// Categoria e despesa (não deixa excluir categoria que tem despesas)
+// Categoria e despesa
 Category.hasMany(Expense, {
     foreignKey: 'categoryId',
     as: 'expenses',
@@ -48,7 +48,9 @@ User.hasMany(Category, {
 Category.belongsTo(User, {
     foreignKey: 'userId',
     as: 'users'
-})
+});
+
+
 // Usuário e receita
 User.hasMany(Income, {
     foreignKey: 'userId',

@@ -148,41 +148,6 @@
   font-size: 13px;
 }
 
-.receipt-preview-overlay {
-  z-index: 1100;
-}
-
-.receipt-preview-card {
-  width: min(94vw, 1000px);
-  height: min(90vh, 850px);
-  display: flex;
-  flex-direction: column;
-  background: var(--color-surface);
-  border-radius: 16px;
-  padding: 18px;
-  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.25);
-}
-
-.receipt-preview-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.receipt-preview-header h2 {
-  margin: 0 0 12px;
-  color: var(--color-primary);
-}
-
-.receipt-preview-frame {
-  width: 100%;
-  flex: 1;
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
-  background: #fff;
-}
-
 @media (max-width: 700px) {
   .table-wrapper {
     overflow-x: auto;

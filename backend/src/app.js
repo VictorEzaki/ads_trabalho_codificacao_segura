@@ -1,11 +1,13 @@
 require('dotenv').config();
 
 const express = require('express');
+const { Sequelize } = require('sequelize');
 const cors = require('cors');
 const cookieParser = require('cookie-parser');
 const app = express();
 const errorHandlerMiddleware = require('./middlewares/errorHandler.js');
 const csrfMiddleware = require('./middlewares/csrf.js');
+const validateContentTypeMiddleware = require('./middlewares/validateContentType.js');
 const { createSecurityHeadersMiddleware } = require('./middlewares/securityHeaders.js');
 const HttpError = require('./errors/HttpError.js');
 
@@ -17,7 +19,6 @@ if (process.env.NODE_ENV !== 'production') {
   app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 }
 
-const { Sequelize } = require('sequelize');
 const sequelize = require('./models/database.js');
 require('./models/associations');
 
@@ -43,7 +44,14 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'X-CSRF-Token'],
 }));
 app.use(cookieParser());
-app.use(express.json());
+app.use('/api', validateContentTypeMiddleware);
+app.use(express.json({ limit: '10kb' }));
+app.use((req, res, next) => {
+  if (req.body === undefined) {
+    req.body = {};
+  }
+  return next();
+});
 
 app.use('/api', csrfMiddleware);
 app.use('/api', ExpenseRouter);
@@ -60,6 +68,17 @@ async function main() {
     console.log('Iniciando conexão com o banco de dados...');
     await sequelize.authenticate();
     console.log('Autenticação com sucesso!');
+
+    // Garante o schema de dono da categoria mesmo que `npm run db:migrate` não tenha sido rodado.
+    const queryInterface = sequelize.getQueryInterface();
+    const tables = (await queryInterface.showAllTables()).map((t) => (typeof t === 'string' ? t : t.tableName));
+    if (['users', 'categories', 'expenses'].every((t) => tables.includes(t))) {
+      const categoryColumns = await queryInterface.describeTable('categories');
+      if (!categoryColumns.userId) {
+        console.log('Aplicando migration de dono da categoria...');
+        await require('./migrations/20261130120000-add-owner-to-categories-and-restrict-fk.js').up(queryInterface, Sequelize);
+      }
+    }
 
     await sequelize.sync({ force: false });
     console.log('Sincronização com banco de dados realizada.');

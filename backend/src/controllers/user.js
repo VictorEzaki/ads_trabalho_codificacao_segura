@@ -2,10 +2,9 @@ const bcrypt = require('bcrypt');
 const UserModel = require('../models/user');
 const ExpenseModel = require('../models/expense');
 const RefreshTokenModel = require('../models/refreshToken');
+const CategoryModel = require('../models/category');
 const sequelize = require('../models/database');
 const HttpError = require('../errors/HttpError');
-const sequelize = require('../models/database');
-const CategoryModel = require('../models/category');
 const { parsePositiveId, sanitizeText } = require('../utils/inputValidator');
 const { getRefreshMaxAgeMs } = require('../utils/cookie');
 const {
@@ -143,18 +142,21 @@ class UserController {
             throw new HttpError(409, 'Já existe um usuário cadastrado com este email.');
         }
 
-        const hashPassword = await bcrypt.hash(password, 10);
-        
-        // cria o usuário e as categorias padrão dele de uma vez (tudo ou nada)
+        const hashPassword = await bcrypt.hash(safePassword, 10);
+
+        // Cadastro público (/register) cria sempre um administrador independente.
+        // O usuário e as categorias padrão dele são criados juntos (tudo ou nada).
         const user = await sequelize.transaction(async (transaction) => {
-            const createdUser = await UserModel.createUser(email, hashPassword, name, transaction);
+            const createdUser = await UserModel.createUser(safeEmail, hashPassword, safeName, {
+                role: 'admin',
+                parentId: null,
+                transaction,
+            });
             await CategoryModel.createDefaults(createdUser.id, transaction);
 
             return createdUser;
         });
-        
-        const userJson = user.toJSON();
-        
+
         return this.mapUser(user);
     }
 

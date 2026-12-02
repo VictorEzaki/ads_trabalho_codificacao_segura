@@ -2,12 +2,9 @@ import { useCallback, useContext, useEffect, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faDownload,
-  faEye,
-  faFileInvoiceDollar,
   faPenToSquare,
   faPlus,
   faTrash,
-  faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 import { incomeService } from "../../services/incomeService";
 import { ModalContext } from "../../contexts/modalContextInstance";
@@ -22,11 +19,9 @@ function Incomes() {
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
-  const [receiptPreview, setReceiptPreview] = useState({ url: "", isImage: false });
   const [notification, setNotification] = useState({ message: "", type: "success" });
 
   useRegisterModal("incomes-form-modal", isModalOpen);
-  useRegisterModal("incomes-receipt-preview", Boolean(receiptPreview.url));
 
   const loadItems = useCallback(async () => {
     setLoading(true);
@@ -72,14 +67,6 @@ function Incomes() {
     };
   }, [loadItems]);
 
-  useEffect(() => {
-    return () => {
-      if (receiptPreview.url) {
-        URL.revokeObjectURL(receiptPreview.url);
-      }
-    };
-  }, [receiptPreview.url]);
-
   function openCreateModal() {
     setEditingItem(null);
     setIsModalOpen(true);
@@ -105,28 +92,6 @@ function Incomes() {
     setNotification({ message, type: "error" });
   }
 
-  async function handleViewReceipt(item) {
-    try {
-      const { blob, contentType } = await incomeService.getReceipt(item.id);
-      const isImage =
-        contentType.includes("image/png") ||
-        (item.receiptPath || "").toLowerCase().endsWith(".png");
-      const mimeType = isImage ? "image/png" : "application/pdf";
-
-      if (receiptPreview.url) {
-        URL.revokeObjectURL(receiptPreview.url);
-      }
-
-      const url = URL.createObjectURL(new Blob([blob], { type: mimeType }));
-      setReceiptPreview({ url, isImage });
-    } catch (error) {
-      setNotification({
-        message: error.response?.data?.message || "Não foi possível abrir o comprovante.",
-        type: "error",
-      });
-    }
-  }
-
   async function handleDownloadReceipt(item) {
     try {
       const { blob, contentType } = await incomeService.getReceipt(item.id, true);
@@ -150,13 +115,6 @@ function Incomes() {
         type: "error",
       });
     }
-  }
-
-  function closeReceiptPreview() {
-    if (receiptPreview.url) {
-      URL.revokeObjectURL(receiptPreview.url);
-    }
-    setReceiptPreview({ url: "", isImage: false });
   }
 
   async function handleDelete(id) {
@@ -227,15 +185,6 @@ function Incomes() {
                         <button
                           type="button"
                           className="icon-button edit"
-                          title="Visualizar comprovante"
-                          onClick={() => handleViewReceipt(item)}
-                        >
-                          <FontAwesomeIcon icon={faEye} />
-                          <span>Visualizar</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="icon-button edit"
                           title="Baixar comprovante"
                           onClick={() => handleDownloadReceipt(item)}
                         >
@@ -287,42 +236,6 @@ function Incomes() {
         onSuccess={handleModalSuccess}
         onError={handleModalError}
       />
-
-      {receiptPreview.url && (
-        <div className="modal-overlay receipt-preview-overlay" onClick={closeReceiptPreview}>
-          <div className="receipt-preview-card" onClick={(event) => event.stopPropagation()}>
-            <div className="receipt-preview-header">
-              <h2>
-                <FontAwesomeIcon icon={faFileInvoiceDollar} /> Visualizar comprovante
-              </h2>
-              <button
-                type="button"
-                className="icon-button"
-                onClick={closeReceiptPreview}
-                aria-label="Fechar visualização"
-              >
-                <FontAwesomeIcon icon={faXmark} />
-              </button>
-            </div>
-
-            {receiptPreview.isImage ? (
-              <div className="income-receipt-image-wrapper">
-                <img
-                  src={receiptPreview.url}
-                  alt="Comprovante da receita"
-                  className="income-receipt-preview-image"
-                />
-              </div>
-            ) : (
-              <iframe
-                title="Visualização do comprovante"
-                src={receiptPreview.url}
-                className="receipt-preview-frame"
-              />
-            )}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

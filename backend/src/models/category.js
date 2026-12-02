@@ -1,11 +1,11 @@
-const { DataTypes } = require('sequelize');
+const { DataTypes } = require('sequelize'); 
 const sequelize = require('./database.js');
 
 const db = sequelize.define('categories', {
     id: {
-        type: DataTypes.INTEGER,
+        type: DataTypes.INTEGER, 
         primaryKey: true,
-        autoIncrement: true
+        autoIncrement: true 
     },
     name: {
         type: DataTypes.STRING,
@@ -39,23 +39,23 @@ const DEFAULT_CATEGORIES = [
 
 class CategoryModel {
     constructor() {}
-
-    // Lista somente as categorias do usuário informado
+    
+    // Lista somente as categorias do dono informado
     async getAll(userId) {
         return db.findAll({
             where: { userId }
         });
     }
-
+    
     // Busca a categoria pelo id, restrita ao dono
     async getById(id, userId) {
         return db.findOne({
             where: { id, userId }
         });
     }
-
+    
     async create(name, description, userId) {
-        return db.create({ name, description, userId });
+        return db.create({name, description, userId})
     }
 
     // Cria o conjunto padrão de categorias para o usuário
@@ -65,22 +65,22 @@ class CategoryModel {
             { transaction }
         );
     }
-
+    
     async update(name, description, id, userId) {
         const category = await db.findOne({ where: { id, userId } });
-
+        
         if (!category) {
             return null;
         }
-
+        
         category.name = name;
         category.description = description;
-
+        
         await category.save();
-
+        
         return category;
     }
-
+    
     async delete(id, userId) {
         return db.destroy({
             where: { id, userId }
