@@ -15,6 +15,7 @@ function extractOrigin(urlValue) {
  */
 export function buildFrontendCsp({ isDev = false, backendUrl = "" } = {}) {
   const scriptSrc = isDev ? ["'self'", "'unsafe-inline'"] : ["'self'"];
+  const styleSrc = isDev ? ["'self'", "'unsafe-inline'"] : ["'self'"];
   const connectSources = ["'self'"];
   const backendOrigin = extractOrigin(backendUrl);
 
@@ -29,7 +30,7 @@ export function buildFrontendCsp({ isDev = false, backendUrl = "" } = {}) {
   const directives = [
     "default-src 'self'",
     `script-src ${scriptSrc.join(" ")}`,
-    "style-src 'self' 'unsafe-inline'",
+    `style-src ${styleSrc.join(" ")}`,
     "img-src 'self' data:",
     "font-src 'self' data:",
     `connect-src ${connectSources.join(" ")}`,
