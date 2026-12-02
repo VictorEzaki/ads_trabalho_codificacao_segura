@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from "react";
 import Chart from "react-apexcharts";
+import "apexcharts/dist/apexcharts.css";
+import "apexcharts/dist/apexcharts-legend.css";
 import { dashboardService } from "../../../services/dashboardService.js";
 
 function SummaryCategory() {
@@ -43,6 +45,9 @@ function SummaryCategory() {
   ];
   
   const options = {
+    chart: {
+      injectStyleSheet: false,
+    },
     plotOptions: {
       bar: {
         distributed: true,
